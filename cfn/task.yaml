@@ -113,12 +113,12 @@ Resources:
             - !Ref AppInstanceSecurityGroup
       Tags:
         - Key: Name
-          Value: WebServer-task2
+          Value: hello-instance
       UserData:
         Fn::Base64: |
           #!/bin/bash
           yum install -y httpd
-          echo "<html><h1>Hello World</h1></html>" > /var/www/html/index.html
+          echo "<html><h1>Bonjour le monde</h1></html>" > /var/www/html/index.html
           systemctl start httpd
           systemctl enable httpd
 
