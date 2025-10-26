@@ -101,7 +101,7 @@ Resources:
   WebServerInstance:
     Type: AWS::EC2::Instance
     Properties:
-      InstanceType: t3.micro
+      InstanceType: t2.micro
       ImageId: ami-0f9fa7cd5a3697470
       KeyName: !Ref KeyPairName
       IamInstanceProfile: AmazonSSMRoleForInstancesQuickSetup
