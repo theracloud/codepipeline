@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: Stack combinée — VPC, Subnet public, Internet Gateway, Security Group, et instance EC2 Hello World avec KeyPair et Instance Profile SSM
+
+Parameters:
+  VPCCIDR:
+    Description: CIDR Block for VPC
+    Type: String
+    Default: 10.41.0.0/16
+
+  PublicSubnet1Param:
+    Description: CIDR Block for Public Subnet 1
+    Type: String
+    Default: 10.41.1.0/24
+
+  KeyPairName:
+    Description: Nom de la Key Pair SSH pour l’instance EC2
+    Type: String
+    Default: eu-west-1-KP
+
+Resources:
+
+  ###########
+  # VPC and Network Structure
+  ###########
+  LabVPC:
+    Type: 'AWS::EC2::VPC'
+    Properties:
+      CidrBlock: !Ref VPCCIDR
+      EnableDnsSupport: True
+      EnableDnsHostnames: True
+      InstanceTenancy: 'default'
+      Tags:
+        - Key: Name
+          Value: LabVPC
+
+  LabInternetGateway:
+    Type: 'AWS::EC2::InternetGateway'
+
+  AttachGateway:
+    Type: 'AWS::EC2::VPCGatewayAttachment'
+    Properties:
+      VpcId: !Ref LabVPC
+      InternetGatewayId: !Ref LabInternetGateway
+
+  # Subnets
+  PublicSubnet1:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref PublicSubnet1Param
+      MapPublicIpOnLaunch: True
+      AvailabilityZone: !Select
+        - '0'
+        - !GetAZs ''
+      Tags:
+        - Key: Name
+          Value: PublicSubnet1
+
+  # Route Table
+  PublicRouteTable:
+    Type: 'AWS::EC2::RouteTable'
+    Properties:
+      VpcId: !Ref LabVPC
+      Tags:
+        - Key: Name
+          Value: PublicRouteTable
+
+  PublicRoute:
+    Type: 'AWS::EC2::Route'
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref LabInternetGateway
+
+  PublicSubnet1RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref PublicSubnet1
+      RouteTableId: !Ref PublicRouteTable
+
+  ###########
+  # Security Group
+  ###########
+  AppInstanceSecurityGroup:
+    Type: 'AWS::EC2::SecurityGroup'
+    Properties:
+      GroupDescription: Security Group allowing HTTP traffic for lab instances
+      VpcId: !Ref LabVPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: AppInstanceSecurityGroup
+
+  ###########
+  # EC2 Instance
+  ###########
+  WebServerInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.micro
+      ImageId: ami-0f9fa7cd5a3697470
+      KeyName: !Ref KeyPairName
+      IamInstanceProfile: AmazonSSMRoleForInstancesQuickSetup
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: 0
+          SubnetId: !Ref PublicSubnet1
+          GroupSet:
+            - !Ref AppInstanceSecurityGroup
+      Tags:
+        - Key: Name
+          Value: WebServer-task2
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          yum install -y httpd
+          echo "<html><h1>Hello World</h1></html>" > /var/www/html/index.html
+          systemctl start httpd
+          systemctl enable httpd
+
+Outputs:
+  Region:
+    Description: Lab Region
+    Value: !Ref AWS::Region
+
+  VPCID:
+    Description: The VPC ID for the lab
+    Value: !Ref LabVPC
+
+  AppInstanceSecurityGroupID:
+    Description: The Security Group ID for the Lab Instance Security Group
+    Value: !Ref AppInstanceSecurityGroup
+
+  PublicSubnet1ID:
+    Description: The ID of the Public Subnet
+    Value: !Ref PublicSubnet1
+
+  InstanceId:
+    Description: ID de l’instance EC2 créée
+    Value: !Ref WebServerInstance
